@@ -171,26 +171,19 @@ http://localhost:3000
 
 **Important:** Use `localhost` consistently for the frontend and backend URLs during local development. Mixing `localhost` and `127.0.0.1` can interfere with cookie-based authentication.
 
-## 7. Run Backend Tests
+## 7. Run Tests
 
-From the backend directory with the virtual environment activated:
+From `backend/` in PowerShell:
 
-```bash
-python -m pytest tests/ -v
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
-The current integration branch has a passing backend test suite, covering:
+From `ml/` in PowerShell:
 
-- Authentication and profile persistence
-- Profile validation and user isolation
-- BMR and activity-adjusted TDEE calculations
-- Meal database integrity
-- Meal CRUD and ownership
-- Daily nutrition summaries
-- Recipe access control
-- Invalid and expired sessions
-
-Tests that create temporary accounts clean up their records afterward.
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
 
 ## 8. Frontend Checks
 

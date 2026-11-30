@@ -19,8 +19,7 @@ from app.models import AuthSession, Meal, Recipe, RecipeIngredient, User, UserPr
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Local development fallback. Production deployments should run the Lambda
-    # migration and set AUTO_CREATE_TABLES=false.
+    # For production, run migrations and disable automatic table creation.
     if settings.auto_create_tables:
         Base.metadata.create_all(bind=engine)
     yield

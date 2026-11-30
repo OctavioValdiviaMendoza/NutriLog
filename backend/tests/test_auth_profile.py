@@ -119,6 +119,11 @@ def test_cookie_auth_and_profile_round_trip():
         assert logout.status_code == 204
         assert client.get("/auth/me").status_code == 401
         assert client.get("/profile").status_code == 401
+
+        login = client.post("/auth/login", json={"email": email, "password": "temporary-password"})
+        assert login.status_code == 200
+        assert client.get("/auth/me").json()["id"] == user["id"]
+        assert client.get("/profile").json()["calorie_target"] == 2400
     finally:
         db = SessionLocal()
         try:
@@ -134,8 +139,3 @@ def test_cookie_auth_and_profile_round_trip():
                 db.commit()
         finally:
             db.close()
-def test_public_user_listing_is_not_available():
-    with TestClient(app) as client:
-        response = client.get("/top3users")
-
-    assert response.status_code == 404

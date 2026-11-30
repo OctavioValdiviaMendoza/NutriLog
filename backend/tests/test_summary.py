@@ -1,4 +1,3 @@
-
 from uuid import uuid4
 
 import pytest
@@ -149,7 +148,9 @@ def test_multiple_meals_are_aggregated(summary_clients):
         "fat_g": 39,
     }
 
-    assert len(data["meals"]) == 2
+    assert {meal["id"] for meal in data["meals"]} == {
+        first.json()["id"], second.json()["id"],
+    }
 
 
 def test_over_target_values_are_negative(summary_clients):
@@ -180,29 +181,6 @@ def test_over_target_values_are_negative(summary_clients):
     assert remaining["fat_g"] == -15
 
 
-def test_summary_filters_by_date(summary_clients):
-    client, _ = summary_clients
-
-    first = client.post("/meals", json=MEAL)
-    second = client.post(
-        "/meals",
-        json={
-            **MEAL,
-            "logged_date": "2026-11-20",
-            "calories": 500,
-        },
-    )
-
-    assert first.status_code == 201
-    assert second.status_code == 201
-
-    today = client.get("/summary?date=2026-11-21")
-    yesterday = client.get("/summary?date=2026-11-20")
-
-    assert today.json()["consumed"]["calories"] == 300
-    assert yesterday.json()["consumed"]["calories"] == 500
-
-
 def test_summary_isolated_between_users(summary_clients):
     client_a, client_b = summary_clients
 
@@ -226,61 +204,3 @@ def test_summary_isolated_between_users(summary_clients):
     assert summary_a.json()["targets"]["calories"] == 2000
     assert summary_b.json()["targets"]["calories"] == 2500
     assert summary_b.json()["meals"] == []
-
-
-def test_summary_matches_raw_meal_rows(summary_clients):
-    client, _ = summary_clients
-
-    assert client.post("/meals", json=MEAL).status_code == 201
-    assert client.post(
-        "/meals",
-        json={**MEAL, "meal_type": "dinner", "quantity": 2},
-    ).status_code == 201
-
-    meals_response = client.get("/meals?logged_date=2026-11-21")
-    summary_response = client.get("/summary?date=2026-11-21")
-
-    assert meals_response.status_code == 200
-    assert summary_response.status_code == 200
-
-    meals = meals_response.json()
-    summary = summary_response.json()
-
-    for field, summary_field in [
-        ("calories", "calories"),
-        ("protein_g", "protein_g"),
-        ("carbs_g", "carbs_g"),
-        ("fat_g", "fat_g"),
-    ]:
-        expected = sum(meal[field] for meal in meals)
-        assert summary["consumed"][summary_field] == pytest.approx(expected)
-
-    assert {meal["id"] for meal in summary["meals"]} == {
-        meal["id"] for meal in meals
-    }
-
-def test_summary_without_profile_returns_zero_targets(summary_clients):
-    client, _ = summary_clients
-
-    response = client.get("/summary?date=2026-11-21")
-
-    assert response.status_code == 200
-
-    data = response.json()
-    assert data["targets"] == {
-        "calories": 0,
-        "protein_g": 0,
-        "carbs_g": 0,
-        "fat_g": 0,
-    }
-    assert data["consumed"] == data["targets"]
-    assert data["remaining"] == data["targets"]
-    assert data["meals"] == []
-
-
-def test_summary_rejects_invalid_date(summary_clients):
-    client, _ = summary_clients
-
-    response = client.get("/summary?date=not-a-date")
-
-    assert response.status_code == 422

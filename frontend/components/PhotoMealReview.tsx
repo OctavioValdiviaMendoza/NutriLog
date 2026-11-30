@@ -162,7 +162,6 @@ function formatPortion(item: ReviewItem): string {
   return `${sel.amount}${sel.unit}`;
 }
 
-// Single food card: shows model confidence, USDA search, and portion confirmation.
 function ReviewItemCard({
   item,
   onKeep,
@@ -196,7 +195,6 @@ function ReviewItemCard({
         isDone ? "border-green-300" : "border-amber-200"
       }`}
     >
-      {/* Card header: food name, status pill, and Keep/Change/Remove buttons. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -256,7 +254,6 @@ function ReviewItemCard({
         )}
       </div>
 
-      {/* Expanded panel: match this item to a USDA food and pick a portion. */}
       {item.status === "resolving" && (
         <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
           {prepOptions && (
@@ -430,7 +427,6 @@ export default function PhotoMealReview({
   loggedDate: string;
   onLogged: (loggedCount: number) => void;
 }) {
-  // Start one unresolved review card for each food the model detected.
   const [items, setItems] = useState<ReviewItem[]>(() =>
     analysis.predictions.map((prediction, index) =>
       createReviewItem({
@@ -595,7 +591,7 @@ export default function PhotoMealReview({
   }
 
   async function saveReviewedFoods() {
-    // Save one by one and mark each item saved so retries never double-log.
+    // Skip items already marked saved when retrying.
     const toSave = items.filter((item) => item.status === "confirmed");
     if (saving || toSave.length === 0) return;
 
@@ -637,7 +633,6 @@ export default function PhotoMealReview({
     onLogged(savedCount);
   }
 
-  // Summarize progress across all cards for the bottom bar.
   const confirmedItems = items.filter(
     (item) => item.status === "confirmed" || item.status === "saved",
   );
@@ -667,7 +662,6 @@ export default function PhotoMealReview({
       aria-labelledby="photo-review-heading"
       className="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-6"
     >
-      {/* 1. Header and supported model categories. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3
@@ -716,7 +710,6 @@ export default function PhotoMealReview({
         </div>
       </details>
 
-      {/* 2. Review cards for each detected or user-added food. */}
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
           <p className="font-semibold text-slate-800">
@@ -748,7 +741,6 @@ export default function PhotoMealReview({
         </div>
       )}
 
-      {/* 3. Extra actions: add missing foods, replace with a mixed dish, or add sauces. */}
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
@@ -826,7 +818,6 @@ export default function PhotoMealReview({
         </button>
       </div>
 
-      {/* 4. Totals preview and batch save button. */}
       {confirmedItems.length > 0 && (
         <div className="rounded-2xl border border-green-200 bg-white p-4">
           <h4 className="font-semibold text-green-950">

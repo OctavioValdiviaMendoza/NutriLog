@@ -1,4 +1,3 @@
-
 from uuid import uuid4
 
 import pytest
@@ -75,11 +74,8 @@ def test_users():
                 db.commit()
 
 
-def test_profile_requires_authentication():
+def test_saving_profile_requires_authentication():
     with TestClient(app) as client:
-        response = client.get("/profile")
-        assert response.status_code == 401
-
         response = client.put(
             "/profile",
             json=VALID_PROFILE,
@@ -176,7 +172,6 @@ def test_profiles_are_isolated_between_users(test_users):
 
     assert attempted_override.status_code in (200, 422)
 
-    # Regardless of response, user B's profile is unchanged.
     loaded_b_again = client_b.get("/profile")
     assert loaded_b_again.json()["calorie_target"] == 2600
 

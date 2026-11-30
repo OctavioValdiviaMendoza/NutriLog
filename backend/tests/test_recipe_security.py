@@ -1,4 +1,3 @@
-
 from uuid import uuid4
 
 import pytest
@@ -121,7 +120,6 @@ def test_recipe_isolation_between_users(recipe_clients):
         for recipe in other_recipes.json()
     )
 
-    # User B cannot log User A's recipe.
     forbidden = client_b.post(
         f"/recipes/{recipe_id}/log",
         json={
@@ -160,21 +158,3 @@ def test_recipe_edits_preserve_nutrition_and_delete_keeps_logged_meals(recipe_cl
     assert owner.delete(f"/recipes/{recipe['id']}").status_code == 204
     assert owner.get("/recipes").json() == []
     assert owner.get("/meals").json()[0]["calories"] == 200
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "/recipes",
-        "/meals",
-        "/meals/foods/search?q=oats",
-        "/meals/foods/12345",
-        "/summary",
-        "/profile",
-    ],
-)
-def test_protected_get_routes_require_authentication(path):
-    with TestClient(app) as client:
-        response = client.get(path)
-
-    assert response.status_code == 401

@@ -37,7 +37,6 @@ async def analyze_meal_photo(
     _current_user: User = Depends(get_current_user),
 ) -> AnalyzeResponse:
     """Send the photo to the model and return its food suggestions."""
-    # Read the uploaded bytes and forward them to the local ML service.
     ml_url = f"{settings.ml_service_url}/analyze"
     image_bytes = await file.read()
 
@@ -61,7 +60,6 @@ async def analyze_meal_photo(
             detail="The food recognition service took too long to respond. Please try again.",
         )
 
-    # Pass through any validation or server error message from the ML service.
     if response.status_code != 200:
         try:
             detail = response.json().get("detail", "Food recognition failed.")

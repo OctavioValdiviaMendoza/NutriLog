@@ -89,7 +89,6 @@ def train(args: argparse.Namespace) -> None:
     splits_dir = Path(args.splits)
     ver = args.version
 
-    # 1. Load the label list and split files created by audit_dataset.py.
     labels_path = splits_dir / f"labels_{ver}.json"
     train_path = splits_dir / f"train_split_{ver}.json"
     val_path = splits_dir / f"val_split_{ver}.json"
@@ -111,7 +110,6 @@ def train(args: argparse.Namespace) -> None:
     train_records = json.loads(train_path.read_text(encoding="utf-8"))
     val_records = json.loads(val_path.read_text(encoding="utf-8"))
 
-    # 2. Wrap the splits in PyTorch datasets and loaders.
     prep_cfg = PreprocessingConfig(image_size=args.image_size)
     train_ds = FoodSegMultiLabelDataset(data_root, train_records, label_to_idx, build_train_transform(prep_cfg))
     val_ds = FoodSegMultiLabelDataset(data_root, val_records, label_to_idx, build_eval_transform(prep_cfg))
@@ -134,7 +132,7 @@ def train(args: argparse.Namespace) -> None:
         pin_memory=device.type == "cuda",
     )
 
-    # 3. Build EfficientNet-B0 and freeze the image backbone for warm-up epochs.
+    # Freeze the backbone while training the classifier head.
     model = build_efficientnet_b0(num_classes=num_classes, pretrained=True).to(device)
     for param in model.features.parameters():
         param.requires_grad = False
@@ -147,12 +145,11 @@ def train(args: argparse.Namespace) -> None:
     best_val_f1 = -1.0
     weights_path = MODEL_DIR / "weights.pth"
 
-    # 4. Train head first, then unfreeze later backbone layers and save best weights.
+    # Fine-tune the later layers after the head warm-up.
     total_epochs = args.head_epochs + args.finetune_epochs
     for epoch in range(1, total_epochs + 1):
         if epoch == args.head_epochs + 1 and args.finetune_epochs > 0:
             print("[train] Unfreezing later EfficientNet-B0 backbone blocks (features[5:]) for fine-tuning...")
-            # Now let the later image layers learn from our food photos too.
             for block in model.features[5:]:
                 for param in block.parameters():
                     param.requires_grad = True
@@ -204,7 +201,6 @@ def train(args: argparse.Namespace) -> None:
         test_metrics = compute_multilabel_metrics(test_probs, test_targets, tuned_thresholds, label_names)
         print(f"[train] Held-out Test Macro-F1 (frozen thresholds): {test_metrics['macro_f1']:.4f}")
 
-    # Save the settings needed to use these weights later.
     model_version = f"foodseg103-effnetb0-{ver}"
     meta = {
         "model_version": model_version,

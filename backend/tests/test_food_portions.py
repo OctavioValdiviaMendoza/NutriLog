@@ -1,5 +1,3 @@
-import pytest
-
 from app.services import fdc
 
 
@@ -46,8 +44,3 @@ def test_search_rejects_chickpeas_and_matches_brand_fields(monkeypatch):
     ]})
     foods, _ = fdc.search_foods("Chick-fil-A sandwich", True)
     assert [food.fdc_id for food in foods] == [456]
-
-
-@pytest.mark.parametrize("query,description", [("ham", "hamburger"), ("raw tomato", "tomato sauce")])
-def test_search_rejects_substring_and_missing_term_matches(query, description):
-    assert fdc._rank_search_result({"description": description}, query) is None

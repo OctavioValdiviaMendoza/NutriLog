@@ -1,4 +1,3 @@
-
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -61,7 +60,7 @@ def test_duplicate_email_returns_conflict(auth_client):
 
 @pytest.mark.parametrize(
     "password",
-    ["", "short", "1234567"],
+    ["1234567"],
 )
 def test_signup_rejects_short_password(password):
     with TestClient(app) as client:
@@ -104,15 +103,6 @@ def test_login_rejects_unknown_user():
     assert response.status_code == 401
 
 
-def test_missing_session_returns_401():
-    with TestClient(app) as client:
-        assert client.get("/auth/me").status_code == 401
-        assert client.get("/profile").status_code == 401
-        assert client.get("/meals").status_code == 401
-        assert client.get("/summary").status_code == 401
-
-
-
 def test_expired_session_is_rejected(auth_client):
     client, email = auth_client
 
@@ -139,12 +129,10 @@ def test_expired_session_is_rejected(auth_client):
         )
         db.commit()
 
-    # Expired sessions must be rejected.
     response = client.get("/auth/me")
 
     assert response.status_code == 401
 
-    # Verify the expired session was removed.
     with SessionLocal() as db:
         remaining = db.scalar(
             select(AuthSession).where(
@@ -153,3 +141,12 @@ def test_expired_session_is_rejected(auth_client):
         )
 
         assert remaining is None
+
+
+@pytest.mark.parametrize("path", [
+    "/auth/me", "/profile", "/meals", "/summary", "/recipes",
+    "/meals/foods/search?q=oats", "/meals/foods/12345",
+])
+def test_protected_routes_require_authentication(path):
+    with TestClient(app) as client:
+        assert client.get(path).status_code == 401

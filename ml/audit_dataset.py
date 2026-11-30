@@ -104,7 +104,6 @@ def scan_split(
     class_counts: Counter[int] = Counter()
 
     for mask_path in mask_files:
-        # Look up the matching photo (.jpg or .png) for this mask file.
         stem = mask_path.stem
         img_path = img_dir / f"{stem}.jpg"
         if not img_path.exists():
@@ -207,7 +206,6 @@ def main() -> None:
     test_raw, test_counts = scan_split(data_root, "test", min_pixels=args.min_pixels)
     print(f"[audit] Scanned {len(train_raw)} train images and {len(test_raw)} test images")
 
-    # Count how often each food appears.
     full_counts = [
         {
             "foodseg_id": cid,
@@ -227,7 +225,6 @@ def main() -> None:
     if not selected:
         raise RuntimeError("No categories matched. Check category names against class_counts JSON.")
 
-    # Show the matches before writing the training files.
     print("\nSelected categories audit:")
     print(f"{'Label':<14} {'FoodSeg103 match':<26} {'Train':>7} {'Test':>7} {'Total':>7}")
     print("-" * 66)

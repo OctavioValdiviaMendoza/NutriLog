@@ -2,12 +2,8 @@ import hashlib
 import hmac
 import secrets
 
-'''
-Security added for hashing password and adding salt to it.
-The salt is was added so same passwords do have the same hash. 
-The number of iterations is set to 310,000 to make brute-force attacks more difficult.
-'''
 def hash_password(password: str) -> str:
+    # Random salts give identical passwords different hashes.
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310_000)
     return f"pbkdf2_sha256$310000${salt.hex()}${digest.hex()}"

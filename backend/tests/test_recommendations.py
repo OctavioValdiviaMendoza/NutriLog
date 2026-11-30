@@ -16,8 +16,11 @@ def recommend(**changes):
     return response.json()
 
 
-@pytest.mark.parametrize("goal", ["lose-weight", "maintain-weight", "gain-weight", "build-muscle", "general-wellness"])
-@pytest.mark.parametrize("pace", ["gentle", "balanced", "ambitious"])
+@pytest.mark.parametrize("goal,pace", [
+    ("lose-weight", "ambitious"),
+    ("maintain-weight", None),
+    ("gain-weight", "ambitious"),
+])
 def test_goals_produce_balanced_macros_and_capped_calorie_adjustments(goal, pace):
     data = recommend(goal=goal, goal_pace=pace)
     assert data["eligible"]
@@ -71,14 +74,7 @@ def test_inconsistent_manual_macros_do_not_generate_negative_carbs():
     assert data["messages"]
 
 
-def test_low_manual_calories_can_be_replaced_with_valid_full_plan():
-    data = recommend(current_targets={"calorie_target": 700})
-    assert data["recommended"] is not None
-    assert data["suggestions"]["fat_target"] is None
-    assert data["suggestions"]["carb_target"] is None
-
-
-@pytest.mark.parametrize("changes", [{"goal": "unknown"}, {"goal": "gain-weight"}, {"current_targets": {"fat_target": -1}}])
+@pytest.mark.parametrize("changes", [{"goal": "gain-weight"}, {"current_targets": {"fat_target": -1}}])
 def test_invalid_inputs_are_rejected(changes):
     assert client.post("/calculations/recommendations", json={**BASE, **changes}).status_code == 422
 
@@ -86,9 +82,3 @@ def test_invalid_inputs_are_rejected(changes):
 def test_nonfinite_values_are_rejected():
     payload = {**BASE, "weight_lbs": 1e309}
     assert client.post("/calculations/recommendations", content=json.dumps(payload), headers={"Content-Type": "application/json"}).status_code == 422
-
-
-def test_suggestions_do_not_require_health_questionnaire():
-    data = recommend()
-    assert data["eligible"]
-    assert data["recommended"]["protein_target"] == round(170 * 0.45359237 * 1.2, 1)

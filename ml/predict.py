@@ -52,14 +52,12 @@ class FoodClassifier:
 
     def _load_bundle(self) -> None:
         if META_PATH.exists() and MODEL_PATH.exists():
-            # Read saved labels, thresholds, and image resize settings.
             meta = json.loads(META_PATH.read_text(encoding="utf-8"))
             self.model_version = str(meta.get("model_version", "foodseg103-effnetb0-v1"))
             self._label_entries = list(meta["labels"])
             self._prep_config = PreprocessingConfig.from_dict(meta.get("preprocessing", {}))
             self._transform = build_eval_transform(self._prep_config)
 
-            # Build the same EfficientNet-B0 layout and load the trained weights.
             model = build_efficientnet_b0(len(self._label_entries), pretrained=False)
             state = torch.load(MODEL_PATH, map_location=self._device, weights_only=True)
             model.load_state_dict(state)
@@ -99,7 +97,6 @@ class FoodClassifier:
             # Sigmoid gives each food an independent 0-1 score so multiple foods can match.
             scores = torch.sigmoid(logits).cpu().tolist()
 
-        # Keep only foods that pass their saved confidence threshold.
         predictions: list[FoodPrediction] = []
         for entry, score in zip(self._label_entries, scores):
             threshold = float(entry.get("threshold", 0.5))

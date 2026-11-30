@@ -76,7 +76,6 @@ async def analyze(
             detail="Model is still initializing. Please retry in a moment.",
         )
 
-    # 1. Check the file type and size before reading it into Pillow.
     allowed = {"image/jpeg", "image/png", "image/webp"}
     if file.content_type and file.content_type not in allowed:
         raise HTTPException(
@@ -96,7 +95,7 @@ async def analyze(
             detail="Image must be smaller than 20 MB.",
         )
 
-    # 2. Decode the image now so a broken file returns a clear 422 error.
+    # Decode before inference so damaged images return 422.
     try:
         with Image.open(io.BytesIO(data)) as uploaded:
             image = uploaded.convert("RGB")
@@ -106,7 +105,6 @@ async def analyze(
             detail="Could not decode image. Upload a valid JPEG, PNG, or WebP file.",
         )
 
-    # 3. Run the model and return the matching foods with model info.
     with image:
         raw = _classifier.predict(image)
 

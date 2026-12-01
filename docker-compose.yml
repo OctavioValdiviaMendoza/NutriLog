@@ -11,6 +11,11 @@ services:
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nutrilog -d nutrilog"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   ml:
     build:
@@ -21,12 +26,49 @@ services:
     ports:
       - "8001:8001"
     volumes:
-      # Mount model weights so you can update them without rebuilding
+      # Mount trained weights so you can retrain without rebuilding the image.
       - ./ml/model:/app/model
-    # ML service has no dependencies on the DB, but backend needs it up
-    # before accepting /ml/analyze requests.
-    profiles:
-      - ml   # start with: docker compose --profile ml up
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nutrilog-backend
+    restart: unless-stopped
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://nutrilog:nutrilog@db:5432/nutrilog
+      ML_SERVICE_URL: http://ml:8001
+      AUTO_CREATE_TABLES: "true"
+      SESSION_COOKIE_NAME: nutrilog_session
+      SESSION_MAX_AGE_SECONDS: "604800"
+      COOKIE_SECURE: "false"
+      COOKIE_SAMESITE: lax
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      ml:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: /api
+        BACKEND_PROXY_URL: http://backend:8000
+    container_name: nutrilog-frontend
+    restart: unless-stopped
+    environment:
+      BACKEND_PROXY_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
 
 volumes:
   postgres_data:

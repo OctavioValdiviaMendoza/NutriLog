@@ -1,262 +1,80 @@
 # NutriLog
 
-NutriLog is a nutrition-tracking web application that allows users to create accounts, set personalized nutrition goals, log meals, save recipes, and monitor daily calorie and macronutrient consumption.
+NutriLog is a nutrition-tracking web app for setting personalized macro goals and logging meals via USDA search, manual entry, saved recipes, or meal photos.
 
-## Technology Stack
+## Tech Stack
 
 - **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS
 - **Backend:** Python 3.11, FastAPI, Pydantic, SQLAlchemy
+- **ML:** PyTorch, torchvision (EfficientNet-B0, FoodSeg103)
 - **Database:** PostgreSQL 16
-- **Development infrastructure:** Docker Compose
-- **Testing:** pytest
+- **Nutrition Data:** USDA FoodData Central API
+- **Infrastructure & Testing:** Docker, Docker Compose, pytest, unittest
 
-## Prerequisites
+## Quick Start (Docker)
 
-Install the following before running the project:
+Requires **Docker Desktop**.
 
-- Git
-- Python 3.11
-- Node.js and npm compatible with Next.js 16
-- Docker Desktop with Docker Compose
+1. **Optional — set your USDA API key** (for live food search):
+   ```powershell
+   Copy-Item backend\.env.example backend\.env
+   # Add FDC_API_KEY in backend/.env
+   ```
+   *(Docker Compose automatically wires `DATABASE_URL` and `ML_SERVICE_URL` between containers. Trained weights in `ml/model/` are mounted into the `ml` container.)*
 
-## 1. Clone the Repository
+2. **Build and start all 4 services** (`db`, `ml`, `backend`, `frontend`):
+   ```powershell
+   docker compose up --build -d
+   ```
 
-```bash
-git clone https://github.com/OctavioValdiviaMendoza/NutriLog.git
-cd NutriLog
-```
+3. **Apply database migrations** (safe to rerun):
+   ```powershell
+   Get-Content backend\users_migration.sql | docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U nutrilog -d nutrilog -f -
+   Get-Content backend\migrations\002_meal_integrity.sql | docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U nutrilog -d nutrilog -f -
+   ```
 
-Check out the branch containing the features you intend to test. The development and integration branches may contain functionality not yet merged into `main`.
+4. **Open the app:**
+   - Frontend: http://localhost:3000
+   - Backend API docs: http://localhost:8000/docs
+   - ML health: http://localhost:8001/health
 
-## 2. Start PostgreSQL
+5. **Stop without deleting database data:**
+   ```powershell
+   docker compose stop
+   ```
+   *(Avoid `docker compose down -v` unless you want to wipe the PostgreSQL volume.)*
 
-From the project root:
+## Mobile Camera Testing (Optional)
 
-```bash
-docker compose up -d db
-```
-
-Verify the database is ready:
-
-```bash
-docker compose exec db pg_isready -U nutrilog -d nutrilog
-```
-
-Local development configuration:
-
-| Setting | Value |
-|---|---|
-| Host | localhost |
-| Port | 5433 |
-| Database | nutrilog |
-| Username | nutrilog |
-| Password | nutrilog |
-
-These credentials are intended only for local development.
-
-## 3. Configure the Backend
-
-Create the backend environment file:
-
-```bash
-cp backend/.env.example backend/.env
-```
-
-For local development, verify the database URL is:
-
-```env
-DATABASE_URL=postgresql+psycopg://nutrilog:nutrilog@localhost:5433/nutrilog
-```
-
-Other development settings include:
-
-```env
-AUTO_CREATE_TABLES=true
-SESSION_COOKIE_NAME=nutrilog_session
-SESSION_MAX_AGE_SECONDS=604800
-COOKIE_SECURE=false
-COOKIE_SAMESITE=lax
-```
-
-If USDA FoodData Central integration is required, configure `FDC_API_KEY` in the local backend environment file.
-
-Never commit real API keys or production credentials.
-
-### Create the Python Environment
-
-```bash
-cd backend
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-## 4. Apply Database Migrations
-
-Return to the project root:
-
-```bash
-cd ..
-```
-
-Apply the initial database schema:
-
-```bash
-docker compose exec -T db psql \
-  -X -v ON_ERROR_STOP=1 \
-  -U nutrilog -d nutrilog \
-  -f /dev/stdin < backend/users_migration.sql
-```
-
-Apply the meal integrity migration:
-
-```bash
-docker compose exec -T db psql \
-  -X -v ON_ERROR_STOP=1 \
-  -U nutrilog -d nutrilog \
-  -f /dev/stdin < backend/migrations/002_meal_integrity.sql
-```
-
-These migrations have been verified against a clean PostgreSQL database and rerun successfully against an existing schema.
-
-The second migration adds numeric integrity constraints and a composite `(user_id, logged_date)` index.
-
-PowerShell equivalent:
+Live phone camera access requires HTTPS. With the Docker stack running, expose port `3000` using Cloudflare Tunnel:
 
 ```powershell
-Get-Content backend\users_migration.sql | docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U nutrilog -d nutrilog -f -
-Get-Content backend\migrations\002_meal_integrity.sql | docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U nutrilog -d nutrilog -f -
+& "$env:USERPROFILE\Downloads\cloudflared-windows-amd64.exe" tunnel --url http://localhost:3000
 ```
 
-`AUTO_CREATE_TABLES=true` is a local development convenience. It does not replace migrations for existing database tables.
+## Running Tests
 
-## 5. Start FastAPI
-
-Open a terminal:
-
-```bash
-cd backend
-source .venv/bin/activate
-python -m uvicorn app.main:app --reload --port 8000
-```
-
-API documentation:
-
-http://localhost:8000/docs
-
-## 6. Start Next.js
-
-Open another terminal:
-
-```bash
-cd frontend
-npm ci
-```
-
-Create or update `frontend/.env.local`:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8000
-```
-
-Start the frontend:
-
-```bash
-npm run dev
-```
-
-Open:
-
-http://localhost:3000
-
-**Important:** Use `localhost` consistently for the frontend and backend URLs during local development. Mixing `localhost` and `127.0.0.1` can interfere with cookie-based authentication.
-
-## 7. Run Tests
-
-From `backend/` in PowerShell:
-
+From `backend/`:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
-From `ml/` in PowerShell:
-
+From `ml/`:
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-## 8. Frontend Checks
-
-From the frontend directory:
-
-```bash
+From `frontend/`:
+```powershell
 npm run lint
 npm run build
 ```
 
-These commands should be run before preparing a release or merging frontend changes.
+## Notes
 
-## 9. Manual Demo Workflow
-
-1. Open the NutriLog landing page.
-2. Create an account.
-3. Complete onboarding and save nutrition goals.
-4. Open the dashboard.
-5. Log a meal.
-6. Verify that calories and macros update.
-7. Edit a meal's quantity and verify recalculation.
-8. Delete a meal and verify that totals decrease.
-9. Change the selected date and verify date-specific totals.
-10. Log out and log back in to verify session persistence.
-
-Some meal editing and deletion features may currently be available through the API before corresponding frontend controls are implemented.
-
-## 10. Stopping the Application
-
-Stop FastAPI and Next.js using `Control + C`.
-
-Stop PostgreSQL without deleting its data:
-
-```bash
-docker compose stop db
-```
-
-Do not use `docker compose down -v` unless intentionally deleting the PostgreSQL volume.
-
-## 11. Security and Deployment Notes
-
-- Protected endpoints identify users through authenticated sessions.
-- Users cannot access other users' profiles, meals, or recipes through the tested routes.
-- Session cookies are HTTP-only.
-- `COOKIE_SECURE=false` is intended for local HTTP development only.
-- Production deployments should use HTTPS, secure cookies, appropriately restricted CORS origins, strong credentials, and explicit database migrations.
-- The local Docker database credentials must not be reused in production.
-- Environment files and virtual environments should not be committed.
-
-## 12. Known Limitations
-
-- The meal logger includes a Photo preview with a live camera, device-camera fallback, and gallery selection. Photos stay in the browser; recognition, uploads, and saving a meal from a photo are not connected yet. Live camera access requires HTTPS or localhost and browser permission. HEIC previews depend on browser support; JPEG, PNG, and WebP are supported.
-- Meal recommendations and social features are not part of the current tested backend.
-- The TDEE endpoint calculates estimated daily energy expenditure but is not yet integrated into automatic onboarding target recommendations.
-- Frontend meal editing and deletion controls are available on the dashboard and should be included in the manual demo flow.
-- External USDA food search requires valid API configuration and network access.
-
-## 13. Three-minute demo script
-
-Use a fresh browser session and a new local account. The exact nutrition values below are a fixture for manual entries, so the dashboard math is easy to verify:
-
-1. Sign up as `Demo User`, complete onboarding with a 2,000 kcal target, 120g protein, 250g carbs, and 65g fat.
-2. Log a manual breakfast with quantity 1: 300 kcal, 10g protein, 50g carbs, and 6g fat.
-3. Confirm the dashboard shows 300 consumed calories and 1,700 remaining calories.
-4. Edit the meal quantity to 2 and confirm the dashboard shows 600 consumed calories.
-5. Change the meal date to yesterday and confirm today's dashboard returns to zero.
-6. Delete the meal and confirm yesterday's dashboard returns to zero.
-7. Log out, log back in, and confirm the account and targets remain available.
-
-Photo-assisted logging, recommendations, social features, charts/history, and production OAuth remain intentionally deferred from the MVP.
+- Photo recognition currently supports 12 FoodSeg103 categories (`rice`, `bread`, `noodles`, `potatoes`, `broccoli`, `carrots`, `tomatoes`, `lettuce`, `eggs`, `fish`, `steak`, `poultry`); users confirm USDA matches and portions before logging.
+- Local Docker credentials and `COOKIE_SECURE=false` are for development only; never commit `.env` files, virtual environments, or raw datasets.
 
 ## Contributors
 
-Octavio Valdivia Mendoza and Guadalupe Carrillo Vega
-
-San José State University — Computer Science Term Project
+Octavio Valdivia Mendoza & Guadalupe Carrillo Vega — San José State University

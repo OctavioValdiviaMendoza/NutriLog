@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.py[cod]
+data/FoodSeg103/
+data/*.tar.gz
+data/*.zip
+tests/
